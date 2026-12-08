@@ -58,12 +58,15 @@ window.CHAPTER_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14];
         document.addEventListener('click', e => { const f = e.target.closest('.vis-sketch'); if (f) openDiagram(f); });
 
         // Event wiring
+        // Content marked .local-only (the tutorial PDF viewer, whose file is not published) shows only when the site is opened locally.
+        if (location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname)) document.documentElement.classList.add('is-local');
         const ACTIONS = {
             print: () => window.print(), 'reset-progress': () => resetProgress(), 'start-quiz': () => startQuiz(), retry: () => retryMistakes(),
-            'toggle-sidebar': () => toggleSidebar(), contents: () => jumpToContents(), submit: () => submitAnswer(), next: () => nextQuestion()
+            'toggle-sidebar': () => toggleSidebar(), contents: () => jumpToContents(), submit: () => submitAnswer(), next: () => nextQuestion(),
+            'ta-open': () => taToggle('.ta-topic', true), 'ta-close': () => taToggle('.ta-topic', false), 'ta-show': () => taToggle('.ta-ans', true), 'ta-hide': () => taToggle('.ta-ans', false)
         };
         document.addEventListener('click', e => {
-            const el = e.target.closest('[data-nav],[data-reveal],[data-tab],[data-jump],[data-toc],[data-sections],[data-quiz],[data-learned],[data-option],[data-action]');
+            const el = e.target.closest('[data-nav],[data-reveal],[data-tab],[data-jump],[data-pdf-go],[data-toc],[data-sections],[data-quiz],[data-learned],[data-option],[data-action]');
             if (!el) return;
             const d = el.dataset;
             if (d.nav) navTo(d.nav);
@@ -71,6 +74,7 @@ window.CHAPTER_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14];
             else if (d.tab) switchConcept(d.tab, d.panel, el);
             else if (d.toc) tocGo(el, d.toc);
             else if (d.jump) jumpTo(d.jump);
+            else if (d.pdfGo) showPdf(d.pdfGo);
             else if (d.sections) toggleSections(el, d.sections === 'open');
             else if (d.quiz) launchModuleQuiz(Number(d.quiz), d.quizMode);
             else if (d.learned) markLearned(Number(d.learned));
@@ -106,32 +110,26 @@ window.CHAPTER_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14];
         });
         document.addEventListener('input', e => { if (e.target.id === 'ff-search') ffApply(); });
 
-        // Tutorial Questions: chapter and type filters, and links from chapter pages
-        function tutApply() {
-            const sec = document.getElementById('sec-tutorials'); if (!sec) return;
-            const ch = (sec.querySelector('[data-tut-chip].on') || {}).dataset?.tutChip || 'all';
-            const ty = (sec.querySelector('[data-tut-type].on') || {}).dataset?.tutType || 'all';
-            let shown = 0;
-            sec.querySelectorAll('.tut-q').forEach(q => {
-                const hit = (ch === 'all' || q.dataset.tutCh.split(' ').includes(ch)) && (ty === 'all' || q.dataset.tutT === ty);
-                q.hidden = !hit; if (hit) shown++;
-            });
-            sec.querySelectorAll('.tut-group').forEach(g => { g.hidden = !g.querySelector('.tut-q:not([hidden])'); });
-            sec.querySelector('.tut-empty').hidden = shown > 0;
+        // Tutorial Questions: the PDF viewer, open or close everything, and links from chapter pages
+        function showPdf(page) {
+            const box = document.getElementById('ta-viewer'), old = box && box.querySelector('iframe'); if (!old) return;
+            box.open = true;
+            const fresh = old.cloneNode(); fresh.src = old.dataset.pdf + '#page=' + page + '&view=FitH';
+            old.replaceWith(fresh);
+            box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-        function tutSet(attr, value) {
-            const sec = document.getElementById('sec-tutorials'); if (!sec) return;
-            sec.querySelectorAll('[' + attr + ']').forEach(b => b.classList.toggle('on', b.getAttribute(attr) === value));
-            tutApply();
-        }
+        function taToggle(sel, open) { document.querySelectorAll('#sec-tutorials ' + sel).forEach(d => d.open = open); }
         document.addEventListener('click', e => {
-            const c = e.target.closest('[data-tut-chip]'); if (c) return tutSet('data-tut-chip', c.dataset.tutChip);
-            const t = e.target.closest('[data-tut-type]'); if (t) return tutSet('data-tut-type', t.dataset.tutType);
-            const o = e.target.closest('[data-tut-open]');
-            if (o) {
-                const n = o.dataset.tutOpen;
-                Promise.resolve(navTo('tutorials')).then(() => { tutSet('data-tut-type', 'all'); tutSet('data-tut-chip', n); });
-            }
+            const o = e.target.closest('[data-tut-open]'); if (!o) return;
+            const n = o.dataset.tutOpen;
+            Promise.resolve(navTo('tutorials')).then(() => {
+                taToggle('.ta-topic', false);
+                let hits = document.querySelectorAll('#sec-tutorials .ta-q[data-tut-main="' + n + '"]');
+                if (!hits.length) hits = document.querySelectorAll('#sec-tutorials .ta-q[data-tut-ch~="' + n + '"]');
+                if (!hits.length) return;
+                hits.forEach(q => { q.closest('.ta-topic').open = true; });
+                setTimeout(() => jumpTo(hits[0].id), 80);
+            });
         });
         document.addEventListener('change', e => { if (e.target.id === 'quiz-mode') updateModeNote(); });
 
