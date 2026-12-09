@@ -131,6 +131,11 @@ window.CHAPTER_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14];
                 setTimeout(() => jumpTo(hits[0].id), 80);
             });
         });
+        // Practice papers: show or hide every model answer in one block
+        document.addEventListener('click', e => {
+            const b = e.target.closest('[data-py]'); if (!b) return;
+            b.closest('.py-paper').querySelectorAll('details.py-ans').forEach(d => d.open = b.dataset.py === 'show');
+        });
         document.addEventListener('change', e => { if (e.target.id === 'quiz-mode') updateModeNote(); });
 
         // Diagrams
